@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>TETRIS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #333 0%, #050608 55%, #000 100%);
+      color: #f5f5f5;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    #game-wrapper {
+      display: flex;
+      gap: 20px;
+      padding: 20px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #11131a, #181b26);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+
+    #game-container {
+      position: relative;
+      border-radius: 12px;
+      padding: 10px;
+      background: linear-gradient(160deg, #0a0b10, #151827);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    #game-canvas {
+      display: block;
+      background: radial-gradient(circle at top, #111 0%, #05070c 60%, #000 100%);
+      border-radius: 8px;
+      box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.05),
+        0 12px 28px rgba(0, 0, 0, 0.7);
+    }
+
+    #sidebar {
+      min-width: 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 12px 10px;
+      border-radius: 12px;
+      background: radial-gradient(circle at top left, #262b3f 0, #151824 40%, #090b12 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    #logo {
+      font-weight: 800;
+      font-size: 26px;
+      letter-spacing: 0.18em;
+      text-align: center;
+      color: #fefefe;
+      text-shadow:
+        0 0 6px rgba(0, 255, 213, 0.8),
+        0 0 18px rgba(0, 130, 255, 0.7);
+      margin-bottom: 4px;
+    }
+
+    .panel {
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(3, 5, 15, 0.9);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #8f96b8;
+      margin-bottom: 6px;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .score-label {
+      font-size: 13px;
+      color: #b0b5d4;
+    }
+
+    .score-value {
+      font-size: 22px;
+      font-weight: 700;
+      text-shadow: 0 0 6px rgba(0, 255, 170, 0.5);
+    }
+
+    #difficulty-label {
+      font-size: 13px;
+      color: #9ea4c7;
+      margin-top: 4px;
+    }
+
+    #difficulty-value {
+      font-weight: 600;
+      color: #ffe082;
+    }
+
+    .controls-list {
+      list-style: none;
+      font-size: 13px;
+      color: #c2c6e5;
+      display: grid;
+      gap: 3px;
+    }
+
+    .controls-list li span {
+      display: inline-block;
+      min-width: 88px;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(5, 9, 20, 0.9);
+      margin-right: 4px;
+      text-align: center;
+    }
+
+    #hint-text {
+      font-size: 12px;
+      color: #8a90b3;
+      opacity: 0.95;
+      line-height: 1.4;
+    }
+
+    /* Overlays */
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      background: radial-gradient(circle at top, rgba(9, 13, 30, 0.96), rgba(2, 3, 8, 0.98));
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06);
+      backdrop-filter: blur(8px);
+    }
+
+    .overlay-inner {
+      text-align: center;
+      padding: 26px 30px;
+      max-width: 320px;
+    }
+
+    .overlay-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      color: #f5f6ff;
+      text-shadow:
+        0 0 10px rgba(0, 209, 255, 0.7),
+        0 0 20px rgba(0, 255, 170, 0.7);
+    }
+
+    .overlay-subtitle {
+      font-size: 14px;
+      color: #bec3e0;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .difficulty-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      border: none;
+      outline: none;
+      cursor: pointer;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #262e54, #39437a);
+      color: #f5f5ff;
+      box-shadow:
+        0 5px 14px rgba(0, 0, 0, 0.6),
+        0 0 0 1px rgba(255, 255, 255, 0.05);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.1s ease, opacity 0.1s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.12);
+      background: linear-gradient(135deg, #3a4bc0, #607bff);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.7),
+        0 0 0 1px rgba(255, 255, 255, 0.1);
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #262b3d, #181c2b);
+    }
+
+    .btn-secondary:hover {
+      background: linear-gradient(135deg, #343c56, #252b42);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 255, 170, 0.4);
+      background: radial-gradient(circle at top, rgba(0, 255, 170, 0.16), rgba(0,0,0,0.6));
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #bbffe4;
+      margin-bottom: 14px;
+    }
+
+    #menu-info {
+      font-size: 12px;
+      color: #9aa0c2;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    #pause-overlay .overlay-title {
+      font-size: 22px;
+    }
+
+    #pause-overlay .overlay-subtitle {
+      font-size: 13px;
+    }
+
+    #gameover-scores {
+      margin: 10px 0 14px;
+      font-size: 14px;
+      color: #ccd1f5;
+      line-height: 1.6;
+    }
+
+    #gameover-scores span {
+      font-weight: 700;
+      color: #fff9c4;
+    }
+
+    /* Small glow under the board */
+    #glow-bar {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: -16px;
+      width: 60%;
+      height: 20px;
+      background: radial-gradient(ellipse at center, rgba(0, 255, 213, 0.45), transparent 70%);
+      filter: blur(10px);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    /* Tiny responsive tweak */
+    @media (max-width: 780px) {
+      body {
+        transform: scale(0.8);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="game-container">
+      <canvas id="game-canvas" width="300" height="600"></canvas>
+      <div id="glow-bar"></div>
+
+      <!-- Главное меню -->
+      <div id="menu-overlay" class="overlay">
+        <div class="overlay-inner">
+          <div class="overlay-title">TETRIS</div>
+          <div class="badge">Классическая головоломка</div>
+          <div class="overlay-subtitle">
+            Выбери режим сложности и начинай складывать фигуры в идеальные линии.
+          </div>
+          <div class="difficulty-buttons">
+            <button class="btn" id="btn-easy">Easy</button>
+            <button class="btn" id="btn-normal">Normal</button>
+            <button class="btn" id="btn-hard">Hard</button>
+          </div>
+          <div id="menu-info">
+            Управление: стрелки ← → ↓, ↑ — вращение, пробел — мгновенное падение,<br>
+            <b>P</b> или <b>Esc</b> — пауза. <br>
+            Старайся набрать как можно больше очков и побить рекорд!
+          </div>
+        </div>
+      </div>
+
+      <!-- Пауза -->
+      <div id="pause-overlay" class="overlay">
+        <div class="overlay-inner">
+          <div class="overlay-title">Пауза</div>
+          <div class="overlay-subtitle">
+            Игра остановлена. Нажми <b>P</b> или <b>Esc</b>, чтобы продолжить.
+          </div>
+          <button class="btn btn-secondary" id="btn-resume">Продолжить</button>
+        </div>
+      </div>
+
+      <!-- Game Over -->
+      <div id="gameover-overlay" class="overlay">
+        <div class="overlay-inner">
+          <div class="overlay-title">Game Over</div>
+          <div id="gameover-scores">
+            Твой счёт: <span id="final-score">0</span><br>
+            Лучший рекорд: <span id="final-best">0</span>
+          </div>
+          <div class="difficulty-buttons">
+            <button class="btn" id="btn-restart">Сыграть ещё раз</button>
+            <button class="btn btn-secondary" id="btn-main-menu">В главное меню</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sidebar">
+      <div id="logo">TETRIS</div>
+
+      <div class="panel">
+        <div class="panel-title">Счёт</div>
+        <div class="score-row">
+          <div class="score-label">Текущий</div>
+          <div class="score-value" id="score-value">0</div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">Рекорд</div>
+          <div class="score-value" id="best-value">0</div>
+        </div>
+        <div id="difficulty-label">
+          Режим: <span id="difficulty-value">—</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Управление</div>
+        <ul class="controls-list">
+          <li><span>← →</span>движение фигуры</li>
+          <li><span>↓</span>ускорить падение</li>
+          <li><span>↑</span>повернуть фигуру</li>
+          <li><span>Space</span>мгновенное падение</li>
+          <li><span>P / Esc</span>пауза</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Подсказка</div>
+        <div id="hint-text">
+          Собирай полные горизонтальные линии, чтобы они исчезали и приносили очки.
+          Чем больше линий убираешь одновременно, тем больше бонус.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Константы игры ---
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK_SIZE = 30;
+
+    const TETROMINO_TYPES = ['I', 'J', 'L', 'O', 'S', 'Z', 'T'];
+
+    const TETROMINOES = {
+      'I': [
+        [0, 0, 0, 0],
+        [1, 1, 1, 1],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      'J': [
+        [1, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      'L': [
+        [0, 0, 1],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      'O': [
+        [1, 1],
+        [1, 1]
+      ],
+      'S': [
+        [0, 1, 1],
+        [1, 1, 0],
+        [0, 0, 0]
+      ],
+      'Z': [
+        [1, 1, 0],
+        [0, 1, 1],
+        [0, 0, 0]
+      ],
+      'T': [
+        [0, 1, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ]
+    };
+
+    const COLORS = {
+      1: '#22e7ff', // I
+      2: '#3f6bff', // J
+      3: '#ffb739', // L
+      4: '#ffe93b', // O
+      5: '#34ff8b', // S
+      6: '#ff5f6c', // Z
+      7: '#c259ff'  // T
+    };
+
+    const DIFFICULTIES = {
+      easy: 800,
+      normal: 500,
+      hard: 300
+    };
+
+    const DIFFICULTY_LABELS = {
+      easy: 'Easy',
+      normal: 'Normal',
+      hard: 'Hard'
+    };
+
+    // --- Переменные состояния ---
+    let canvas, ctx;
+    let board;
+    let currentPiece = null;
+    let dropTimer = null;
+    let dropInterval = DIFFICULTIES.normal;
+    let score = 0;
+    let highScore = 0;
+    let state = 'menu'; // 'menu', 'playing', 'paused', 'gameover'
+    let isPaused = false;
+    let isClearing = false;
+    let clearingLines = [];
+    let lastDifficulty = 'normal';
+
+    // --- DOM элементы ---
+    let menuOverlay, pauseOverlay, gameOverOverlay;
+    let scoreValueEl, bestValueEl;
+    let difficultyValueEl;
+    let finalScoreEl, finalBestEl;
+
+    // --- Инициализация ---
+    document.addEventListener('DOMContentLoaded', () => {
+      canvas = document.getElementById('game-canvas');
+      ctx = canvas.getContext('2d');
+
+      // DOM ссылки
+      menuOverlay = document.getElementById('menu-overlay');
+      pauseOverlay = document.getElementById('pause-overlay');
+      gameOverOverlay = document.getElementById('gameover-overlay');
+
+      scoreValueEl = document.getElementById('score-value');
+      bestValueEl = document.getElementById('best-value');
+      difficultyValueEl = document.getElementById('difficulty-value');
+      finalScoreEl = document.getElementById('final-score');
+      finalBestEl = document.getElementById('final-best');
+
+      // Загрузка рекорда
+      const savedHigh = localStorage.getItem('tetrisHighScore');
+      if (savedHigh !== null) {
+        highScore = parseInt(savedHigh, 10) || 0;
+      }
+      updateScoreDisplay();
+
+      // Кнопки меню
+      document.getElementById('btn-easy').addEventListener('click', () => startGame('easy'));
+      document.getElementById('btn-normal').addEventListener('click', () => startGame('normal'));
+      document.getElementById('btn-hard').addEventListener('click', () => startGame('hard'));
+
+      // Пауза
+      document.getElementById('btn-resume').addEventListener('click', togglePause);
+
+      // Game Over
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        startGame(lastDifficulty || 'normal');
+      });
+      document.getElementById('btn-main-menu').addEventListener('click', () => {
+        state = 'menu';
+        showOverlay(menuOverlay);
+        hideOverlay(pauseOverlay);
+        hideOverlay(gameOverOverlay);
+      });
+
+      // Управление с клавиатуры
+      document.addEventListener('keydown', handleKeyDown);
+
+      // Начальное состояние
+      resetBoard();
+      draw();
+      showOverlay(menuOverlay);
+    });
+
+    // --- Помощники по DOM/интерфейсу ---
+    function showOverlay(el) {
+      el.style.display = 'flex';
+    }
+
+    function hideOverlay(el) {
+      el.style.display = 'none';
+    }
+
+    function updateScoreDisplay() {
+      scoreValueEl.textContent = score;
+      bestValueEl.textContent = highScore;
+    }
+
+    function setDifficultyLabel(diffKey) {
+      difficultyValueEl.textContent = DIFFICULTY_LABELS[diffKey] || '—';
+    }
+
+    // --- Логика игры ---
+    function resetBoard() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    function startGame(diffKey) {
+      lastDifficulty = diffKey;
+      state = 'playing';
+      isPaused = false;
+      isClearing = false;
+      clearingLines = [];
+      score = 0;
+      dropInterval = DIFFICULTIES[diffKey] || DIFFICULTIES.normal;
+
+      setDifficultyLabel(diffKey);
+      updateScoreDisplay();
+      resetBoard();
+      hideOverlay(menuOverlay);
+      hideOverlay(pauseOverlay);
+      hideOverlay(gameOverOverlay);
+
+      currentPiece = null;
+      spawnPiece();
+      restartDropTimer();
+      draw();
+    }
+
+    function restartDropTimer() {
+      if (dropTimer) {
+        clearInterval(dropTimer);
+      }
+      dropTimer = setInterval(() => {
+        if (state === 'playing' && !isPaused && !isClearing) {
+          moveDown();
+        }
+      }, dropInterval);
+    }
+
+    function randomTetromino() {
+      const idx = Math.floor(Math.random() * TETROMINO_TYPES.length);
+      const type = TETROMINO_TYPES[idx];
+      const baseShape = TETROMINOES[type];
+      const piece = {
+        type,
+        index: idx + 1, // для выбора цвета
+        rotation: 0,
+        x: Math.floor((COLS - baseShape[0].length) / 2),
+        y: 0
+      };
+      return piece;
+    }
+
+    function rotateMatrix(matrix) {
+      const N = matrix.length;
+      const result = [];
+      for (let y = 0; y < N; y++) {
+        result[y] = [];
+        for (let x = 0; x < N; x++) {
+          result[y][x] = matrix[N - x - 1][y];
+        }
+      }
+      return result;
+    }
+
+    function getRotatedShape(piece) {
+      let shape = TETROMINOES[piece.type];
+      let rotations = ((piece.rotation % 4) + 4) % 4;
+      for (let i = 0; i < rotations; i++) {
+        shape = rotateMatrix(shape);
+      }
+      return shape;
+    }
+
+    function collision(x, y, shape) {
+      for (let sy = 0; sy < shape.length; sy++) {
+        for (let sx = 0; sx < shape[sy].length; sx++) {
+          if (!shape[sy][sx]) continue;
+          const nx = x + sx;
+          const ny = y + sy;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) {
+            return true;
+          }
+          if (ny >= 0 && board[ny][nx] !== 0) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function spawnPiece() {
+      const piece = randomTetromino();
+      const shape = getRotatedShape(piece);
+      if (collision(piece.x, piece.y, shape)) {
+        // Места нет — Game Over
+        setGameOver();
+      } else {
+        currentPiece = piece;
+        draw();
+      }
+    }
+
+    function moveDown() {
+      if (!currentPiece || state !== 'playing' || isPaused || isClearing) return;
+      const shape = getRotatedShape(currentPiece);
+      if (!collision(currentPiece.x, currentPiece.y + 1, shape)) {
+        currentPiece.y++;
+        draw();
+      } else {
+        lockPiece();
+      }
+    }
+
+    function moveHorizontal(dir) {
+      if (!currentPiece || state !== 'playing' || isPaused || isClearing) return;
+      const shape = getRotatedShape(currentPiece);
+      const newX = currentPiece.x + dir;
+      if (!collision(newX, currentPiece.y, shape)) {
+        currentPiece.x = newX;
+        draw();
+      }
+    }
+
+    function hardDrop() {
+      if (!currentPiece || state !== 'playing' || isPaused || isClearing) return;
+      const shape = getRotatedShape(currentPiece);
+      while (!collision(currentPiece.x, currentPiece.y + 1, shape)) {
+        currentPiece.y++;
+      }
+      draw();
+      lockPiece();
+    }
+
+    function rotatePiece() {
+      if (!currentPiece || state !== 'playing' || isPaused || isClearing) return;
+      const newRotation = (currentPiece.rotation + 1) % 4;
+      const testPiece = { ...currentPiece, rotation: newRotation };
+      const shape = getRotatedShape(testPiece);
+
+      // Пытаемся повернуть с простым "wall kick"
+      if (!collision(testPiece.x, testPiece.y, shape)) {
+        currentPiece.rotation = newRotation;
+      } else if (!collision(testPiece.x - 1, testPiece.y, shape)) {
+        currentPiece.x -= 1;
+        currentPiece.rotation = newRotation;
+      } else if (!collision(testPiece.x + 1, testPiece.y, shape)) {
+        currentPiece.x += 1;
+        currentPiece.rotation = newRotation;
+      }
+      draw();
+    }
+
+    function lockPiece() {
+      if (!currentPiece) return;
+      const shape = getRotatedShape(currentPiece);
+      for (let sy = 0; sy < shape.length; sy++) {
+        for (let sx = 0; sx < shape[sy].length; sx++) {
+          if (!shape[sy][sx]) continue;
+          const nx = currentPiece.x + sx;
+          const ny = currentPiece.y + sy;
+          if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
+            board[ny][nx] = currentPiece.index;
+          }
+        }
+      }
+      currentPiece = null;
+      clearLinesAndSpawnNext();
+    }
+
+    function clearLinesAndSpawnNext() {
+      const fullLines = [];
+      for (let y = 0; y < ROWS; y++) {
+        let full = true;
+        for (let x = 0; x < COLS; x++) {
+          if (board[y][x] === 0) {
+            full = false;
+            break;
+          }
+        }
+        if (full) {
+          fullLines.push(y);
+        }
+      }
+
+      if (fullLines.length === 0) {
+        // Линий нет — просто спавним новую фигуру
+        spawnPiece();
+        return;
+      }
+
+      // Подсветка очищаемых линий
+      isClearing = true;
+      clearingLines = fullLines.slice();
+      addScoreForLines(fullLines.length);
+      draw(); // рисуем с подсветкой
+
+      setTimeout(() => {
+        // Удаляем линии
+        for (let i = 0; i < fullLines.length; i++) {
+          const line = fullLines[i];
+          board.splice(line, 1);
+          board.unshift(Array(COLS).fill(0));
+        }
+        isClearing = false;
+        clearingLines = [];
+        draw();
+        spawnPiece();
+      }, 180);
+    }
+
+    function addScoreForLines(count) {
+      let add = 0;
+      if (count === 1) add = 100;
+      else if (count === 2) add = 300;
+      else if (count === 3) add = 500;
+      else if (count === 4) add = 800;
+      else add = count * 200;
+      score += add;
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('tetrisHighScore', String(highScore));
+      }
+      updateScoreDisplay();
+    }
+
+    function setGameOver() {
+      state = 'gameover';
+      if (dropTimer) {
+        clearInterval(dropTimer);
+        dropTimer = null;
+      }
+      currentPiece = null;
+      finalScoreEl.textContent = score;
+      finalBestEl.textContent = highScore;
+      showOverlay(gameOverOverlay);
+    }
+
+    function togglePause() {
+      if (state !== 'playing' && state !== 'paused') return;
+
+      if (isPaused) {
+        isPaused = false;
+        hideOverlay(pauseOverlay);
+        restartDropTimer();
+      } else {
+        isPaused = true;
+        showOverlay(pauseOverlay);
+        if (dropTimer) {
+          clearInterval(dropTimer);
+          dropTimer = null;
+        }
+      }
+    }
+
+    // --- Управление ---
+    function handleKeyDown(e) {
+      const key = e.code;
+
+      if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowDown' ||
+          key === 'ArrowUp' || key === 'Space' || key === 'KeyP' || key === 'Escape') {
+        e.preventDefault();
+      }
+
+      if (key === 'KeyP' || key === 'Escape') {
+        if (state === 'playing' || state === 'paused') {
+          togglePause();
+        }
+        return;
+      }
+
+      if (state !== 'playing' || isPaused || isClearing) return;
+
+      switch (key) {
+        case 'ArrowLeft':
+          moveHorizontal(-1);
+          break;
+        case 'ArrowRight':
+          moveHorizontal(1);
+          break;
+        case 'ArrowDown':
+          moveDown();
+          break;
+        case 'ArrowUp':
+          rotatePiece();
+          break;
+        case 'Space':
+          hardDrop();
+          break;
+      }
+    }
+
+    // --- Отрисовка ---
+    function drawBackground() {
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#101424');
+      gradient.addColorStop(1, '#05070c');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // рамка
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+    }
+
+    function drawCell(x, y, value, isHighlight) {
+      if (value === 0) return;
+      const px = x * BLOCK_SIZE;
+      const py = y * BLOCK_SIZE;
+
+      const baseColor = COLORS[value] || '#ffffff';
+      ctx.save();
+      ctx.translate(px, py);
+
+      ctx.fillStyle = isHighlight ? '#fdfdfd' : baseColor;
+      ctx.fillRect(1, 1, BLOCK_SIZE - 2, BLOCK_SIZE - 2);
+
+      const gradient = ctx.createLinearGradient(0, 0, BLOCK_SIZE, BLOCK_SIZE);
+      gradient.addColorStop(0, 'rgba(255,255,255,0.56)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0.4)');
+      ctx.fillStyle = isHighlight ? 'rgba(255,255,255,0.35)' : gradient;
+      ctx.fillRect(1, 1, BLOCK_SIZE - 2, BLOCK_SIZE - 2);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(1, 1, BLOCK_SIZE - 2, BLOCK_SIZE - 2);
+
+      ctx.restore();
+    }
+
+    function drawBoard() {
+      for (let y = 0; y < ROWS; y++) {
+        const highlightRow = isClearing && clearingLines.includes(y);
+        for (let x = 0; x < COLS; x++) {
+          const value = board[y][x];
+          if (value !== 0) {
+            drawCell(x, y, value, highlightRow);
+          }
+        }
+      }
+    }
+
+    function drawCurrentPiece() {
+      if (!currentPiece) return;
+      const shape = getRotatedShape(currentPiece);
+      for (let sy = 0; sy < shape.length; sy++) {
+        for (let sx = 0; sx < shape[sy].length; sx++) {
+          if (!shape[sy][sx]) continue;
+          const x = currentPiece.x + sx;
+          const y = currentPiece.y + sy;
+          if (y >= 0) {
+            drawCell(x, y, currentPiece.index, false);
+          }
+        }
+      }
+    }
+
+    function drawGrid() {
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.lineWidth = 1;
+      for (let x = 1; x < COLS; x++) {
+        ctx.beginPath();
+        ctx.moveTo(x * BLOCK_SIZE + 0.5, 0);
+        ctx.lineTo(x * BLOCK_SIZE + 0.5, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 1; y < ROWS; y++) {
+        ctx.beginPath();
+        ctx.moveTo(0, y * BLOCK_SIZE + 0.5);
+        ctx.lineTo(canvas.width, y * BLOCK_SIZE + 0.5);
+        ctx.stroke();
+      }
+    }
+
+    function draw() {
+      if (!ctx) return;
+      drawBackground();
+      drawGrid();
+      drawBoard();
+      drawCurrentPiece();
+    }
+  </script>
+</body>
+</html>
